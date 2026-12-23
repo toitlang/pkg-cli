@@ -5,6 +5,7 @@
 import cli.cache
 import host.directory
 import host.file
+import system
 import monitor
 import expect show *
 
@@ -12,6 +13,7 @@ main:
   test-file-cache
   test-dir-cache
   test-remove
+  test-read-only
 
 test-file-cache:
   cache-dir := directory.mkdtemp "/tmp/cache_test-"
@@ -373,3 +375,28 @@ test-remove:
 
   finally:
     directory.rmdir --recursive cache-dir
+
+test-read-only:
+  // Windows doesn't have read-only directories in this sense.
+  if system.platform == system.PLATFORM-WINDOWS: return
+
+  cache-dir := directory.mkdtemp "/tmp/cache_test-"
+  try:
+    c := cache.Cache --app-name="test" --path=cache-dir
+
+    value := c.get "key": | store/cache.FileStore |
+      store.with-tmp-directory: | dir |
+        // For example, extracted from an archive with a read-only directory.
+        directory.mkdir "$dir/read-only"
+        write-content --path="$dir/read-only/file" --content=#[1, 2, 3]
+        file.chmod "$dir/read-only" 0b101_101_101
+        store.save (file.read-contents "$dir/read-only/file")
+    expect-equals #[1, 2, 3] value
+
+    // The temporary directory must be gone.
+    stream := directory.DirectoryStream cache-dir
+    expect-equals "key" stream.next
+    expect-null stream.next
+    stream.close
+  finally:
+    directory.rmdir --recursive --force cache-dir
