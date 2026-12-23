@@ -697,6 +697,40 @@ test-examples:
   actual := build-examples.call [cmd]
   expect-equals expected actual
 
+  // Short options can have more than one character, and can be directly
+  // followed by their value.
+  cmd = cli.Command "root"
+      --options=[
+        cli.Option "output" --short-name="o",
+        cli.Option "url" --short-name="url",
+        cli.Flag "verbose" --short-name="v",
+      ]
+      --rest=[
+        cli.Option "input",
+      ]
+      --examples=[
+        cli.Example "Example:" --arguments="""
+            -ofile in
+            -vofile in
+            -vo file in
+            -url host in
+            -vurlhost in
+            """
+      ]
+      --run=:: unreachable
+
+  expected = """
+    Examples:
+      # Example:
+      app -ofile in
+      app -vofile in
+      app -vo file in
+      app -url host in
+      app -vurlhost in
+    """
+  actual = build-examples.call [cmd]
+  expect-equals expected actual
+
   // Example arguments are moved to the command that defines them.
   cmd = cli.Command "root"
       --options=[
