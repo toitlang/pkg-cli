@@ -415,6 +415,9 @@ test-snake-kebab:
       --run=:: | invocation/cli.Invocation |
         check-arguments {"foo-bar": "foo_value", "toto-titi": "toto_value" } invocation
         check-arguments {"foo_bar": "foo_value", "toto_titi": "toto_value" } invocation
+        expect (invocation.parameters.was-provided "foo-bar")
+        expect (invocation.parameters.was-provided "foo_bar")
+        expect (invocation.parameters.was-provided "toto_titi")
 
   cmd.run ["--foo-bar", "foo_value", "--toto-titi", "toto_value"]
   cmd.run ["--foo_bar", "foo_value", "--toto_titi", "toto_value"]
