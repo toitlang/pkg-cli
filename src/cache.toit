@@ -329,6 +329,9 @@ class Cache:
       return key-path
     unreachable
 
+  /** The maximal size of a key that is used in the name of a temporary directory. */
+  static MAX-TMP-KEY-SIZE_ ::= 100
+
   ensure-cache-directory_:
     directory.mkdir --recursive path
 
@@ -385,6 +388,9 @@ class Cache:
       // On Windows don't try to create long prefixes as paths are limited to 260 characters.
       escaped-key := escape-path_ key
       escaped-key = escaped-key.replace --all "/" "_"
+      // A key can consist of several path segments, and may thus be longer than
+      // the longest name of a file.
+      if escaped-key.size > MAX-TMP-KEY-SIZE_: escaped-key = "tmp"
       prefix = "$(path)/$(escaped-key)-"
     else:
       prefix = "$(path)/tmp-"
