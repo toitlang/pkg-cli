@@ -256,4 +256,10 @@ class Parser_:
         return
       fatal path "Missing subcommand."
 
+    (all-named-options.values + command.rest_).do: | option/Option |
+      if option.is-multi or seen-options.contains option.name: continue.do
+      options[option.name] = option.parsed-default_
+          --if-error=(: | msg | fatal path msg)
+          --for-help-example=for-help-example_
+
     block.call path (Parameters.private_ options seen-options)
