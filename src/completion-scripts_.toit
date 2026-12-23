@@ -72,11 +72,36 @@ bash-completion-script_ --program-path/string -> string:
         local IFS=\$'\\n'
         shopt -s extglob 2>/dev/null
 
+        # Bash splits words at the characters in COMP_WORDBREAKS, which contains
+        # '=' and ':'. Join the parts that aren't separated by spaces, so that
+        # the program receives words like '--option=value'.
+        local -a words=()
+        local _w _i _trimmed _line="\$COMP_LINE"
+        for ((_i = 0; _i <= COMP_CWORD; _i++)); do
+            _w="\${COMP_WORDS[_i]}"
+            _trimmed="\${_line#"\${_line%%[![:space:]]*}"}"
+            if [[ \$_i -gt 0 && "\$_trimmed" == "\$_line" ]]; then
+                words[\${#words[@]}-1]+="\$_w"
+            else
+                words+=("\$_w")
+            fi
+            _line="\${_trimmed#"\$_w"}"
+        done
+        local cur_word="\${words[\${#words[@]}-1]}"
+
+        # Bash only replaces the part after the last separator.
+        local fixed_part=""
+        if [[ "\$cur_word" == *[=:]* ]]; then
+            fixed_part="\${cur_word%"\${cur_word##*[=:]}"}"
+            if [[ "\$COMP_WORDBREAKS" != *"\${fixed_part: -1}"* ]]; then
+                fixed_part=""
+            fi
+        fi
+
         # Expand tildes (e.g. ~/foo -> /home/user/foo) so the program
         # receives real filesystem paths it can open.
         local -a expanded_words
-        local _w
-        for _w in "\${COMP_WORDS[@]:1:\$COMP_CWORD}"; do
+        for _w in "\${words[@]:1}"; do
             expanded_words+=("\${_w/#\\~/\$HOME}")
         done
 
@@ -103,12 +128,12 @@ bash-completion-script_ --program-path/string -> string:
         local candidates=()
         while IFS='' read -r line; do
             local candidate="\${line%%\$'\\t'*}"
-            if [ -n "\$candidate" ]; then
-                candidates+=("\$candidate")
+            if [[ -n "\$candidate" && "\$candidate" == "\$fixed_part"* ]]; then
+                candidates+=("\${candidate#"\$fixed_part"}")
             fi
         done <<< "\$completions"
 
-        local cur_word="\${COMP_WORDS[\$COMP_CWORD]}"
+        cur_word="\${cur_word#"\$fixed_part"}"
         COMPREPLY=(\$(compgen -W "\${candidates[*]}" -- "\$cur_word"))
 
         if [[ \$directive -eq 1 ]]; then
