@@ -33,6 +33,7 @@ main:
   test-plain
   test-structured
   test-json
+  test-from-args
 
 test-human:
   printer := TestHumanPrinter
@@ -339,3 +340,10 @@ test-json:
   expect-not ui.wants-human  // By default the kind is "Ui.RESULT".
   expect-not (ui.wants-human --kind=Ui.RESULT)
   expect (ui.wants-human --kind=Ui.INFO)
+
+test-from-args:
+  // The parser accepts options in snake case, too.
+  expect-equals Ui.DEBUG-LEVEL (Ui.from-args ["--verbosity-level", "debug"]).level
+  expect-equals Ui.DEBUG-LEVEL (Ui.from-args ["--verbosity_level", "debug"]).level
+  expect-equals Ui.DEBUG-LEVEL (Ui.from-args ["--verbosity-level=debug"]).level
+  expect-equals Ui.DEBUG-LEVEL (Ui.from-args ["--verbosity_level=debug"]).level

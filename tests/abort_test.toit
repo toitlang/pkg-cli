@@ -44,6 +44,11 @@ test-parser-abort:
       --run=:: unreachable
   expect-equals 1 (command.run-for-exit-code [])
 
+  // An invalid format must be reported like other wrong arguments.
+  command = cli.Command "app" --run=:: unreachable
+  expect-equals 1 (command.run-for-exit-code ["--output-format", "xml"] --add-ui-help)
+  expect-equals 1 (command.run-for-exit-code ["--output-format=xml"] --add-ui-help)
+
 test-other-exception:
   command := cli.Command "app" --run=:: throw "OTHER"
   exception := catch: command.run-for-exit-code []
