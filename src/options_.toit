@@ -218,6 +218,16 @@ abstract class Option:
   /** The default value of this option. */
   abstract default -> any
 
+  /**
+  Returns the value that the command receives if this option isn't given.
+
+  This differs from $default if $parse returns something else than the string
+    that was given on the command line.
+  Calls the $if-error block with an error message if the default can't be used.
+  */
+  parsed-default_ [--if-error] --for-help-example/bool -> any:
+    return default
+
   /** The type of the option. This property is only used in help output. */
   abstract type -> string
 
@@ -492,6 +502,10 @@ class OptionPatterns extends Option:
       parse_ default --if-error=:
         throw "Default value of '$name' is not a valid value: $default"
 
+  parsed-default_ [--if-error] --for-help-example/bool -> any:
+    if not default: return null
+    return parse default --if-error=if-error --for-help-example=for-help-example
+
   is-flag -> bool: return false
 
   options-for-completion -> List: return patterns
@@ -668,6 +682,10 @@ class OptionInFile extends Option:
         --required=required --hidden=hidden --multi=multi \
         --split-commas=split-commas --completion=completion
 
+  parsed-default_ [--if-error] --for-help-example/bool -> any:
+    if not default: return null
+    return parse default --if-error=if-error --for-help-example=for-help-example
+
   is-flag: return false
 
   options-for-completion -> List: return []
@@ -755,6 +773,10 @@ class OptionOutFile extends Option:
     super.from-subclass name --short-name=short-name --help=help \
         --required=required --hidden=hidden --multi=multi \
         --split-commas=split-commas --completion=completion
+
+  parsed-default_ [--if-error] --for-help-example/bool -> any:
+    if not default: return null
+    return parse default --if-error=if-error --for-help-example=for-help-example
 
   is-flag: return false
 

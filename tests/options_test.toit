@@ -100,6 +100,8 @@ test-patterns:
 
   option = cli.OptionPatterns "pattern" ["foo", "bar:<duration>", "baz=<address>"] --default="bar:1h"
   expect-equals "bar:1h" option.default
+  // The command gets the same value as with '--pattern=bar:1h'.
+  expect-structural-equals { "bar": "1h" } (value-without-arguments option)
 
   value := option.parse "foo" --if-error=: throw it
   expect-equals "foo" value
@@ -290,6 +292,16 @@ test-in-file:
     contents := in-file.read-contents
     expect-equals "hello world" contents.to-string
 
+  // Test that a command gets the default as InFile.
+  with-tmp-directory: | tmpdir |
+    test-path := "$tmpdir/test.txt"
+    file.write-contents --path=test-path "hello world"
+    in-file = value-without-arguments (cli.OptionInFile "input" --default=test-path)
+    expect-equals test-path in-file.path
+  in-file = value-without-arguments (cli.OptionInFile "input" --default="-")
+  expect in-file.is-stdin
+  expect-null (value-without-arguments (cli.OptionInFile "input"))
+
   // Test bad combos.
   expect-throw "Multi option can't have default value.":
     cli.OptionInFile "foo" --default="bar" --multi
@@ -368,6 +380,25 @@ test-out-file:
     expect-throw "FILE_NOT_FOUND: \"$missing-path\"":
       out-file.open
 
+  // Test that a command gets the default as OutFile.
+  out-file = value-without-arguments (cli.OptionOutFile "output" --default="-")
+  expect out-file.is-stdout
+  out-file = value-without-arguments (cli.OptionOutFile "output" --default="out.txt")
+  expect-equals "out.txt" out-file.path
+
   // Test bad combos.
   expect-throw "Multi option can't have default value.":
     cli.OptionOutFile "foo" --default="bar" --multi
+
+/**
+Returns the value a command gets for $option if it isn't given.
+
+Checks that it is the same for a rest option.
+*/
+value-without-arguments option/cli.Option -> any:
+  result := null
+  as-rest := null
+  (cli.Command "test" --options=[option] --run=:: result = it[option.name]).run []
+  (cli.Command "test" --rest=[option] --run=:: as-rest = it[option.name]).run []
+  expect-equals "$result" "$as-rest"
+  return result
