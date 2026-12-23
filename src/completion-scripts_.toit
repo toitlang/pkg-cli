@@ -254,7 +254,8 @@ fish-completion-script_ --program-path/string -> string:
         end
 
         for line in \$output
-            set -l parts (string split \\t \$line)
+            # The line may start with '--'. Don't treat it as an option of 'string'.
+            set -l parts (string split -- \\t \$line)
             if test (count \$parts) -gt 1
                 printf '%s\\t%s\\n' \$parts[1] \$parts[2]
             else
