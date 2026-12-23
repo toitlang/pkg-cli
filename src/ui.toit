@@ -597,7 +597,7 @@ class Ui:
       else:
         message := text.call
         if message:
-          printer_.emit --kind=kind "$text.call"
+          printer_.emit --kind=kind "$message"
 
   /** Variant of $(emit --kind [--structured] [--text]) using the $DEBUG kind. */
   emit --debug/bool [--structured] [--text]:
