@@ -169,7 +169,7 @@ complete_ root/Command arguments/List -> CompletionResult_:
           pending-option = option
       continue.repeat
 
-    if arg.starts-with "-":
+    if arg.starts-with "-" and arg != "-":
       // Parse short options. They can be packed (-abc) and short names
       // can be multi-character, so we search for matching prefixes like
       // the parser does.

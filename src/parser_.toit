@@ -172,7 +172,7 @@ class Parser_:
 
         add-option.call option value
 
-      else if argument.starts-with "-":
+      else if argument.starts-with "-" and argument != "-":
         // Compute the option and the effective name. We allow short form prefixes to have
         // the value encoded in the same argument like -s"123 + 345", so we have to search
         // for prefixes.
