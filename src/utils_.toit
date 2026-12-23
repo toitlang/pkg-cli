@@ -20,7 +20,7 @@ with-tmp-directory [block]:
   try:
     block.call tmpdir
   finally:
-    directory.rmdir --recursive tmpdir
+    directory.rmdir --recursive --force tmpdir
 
 /**
 Copies the $source directory into the $target directory.

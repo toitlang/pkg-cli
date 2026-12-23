@@ -395,7 +395,8 @@ class Cache:
     finally:
       // It's legal for the block to (re)move the directory.
       if file.is-directory tmp-dir:
-        directory.rmdir --recursive tmp-dir
+        // The block may have copied or extracted read-only directories.
+        directory.rmdir --recursive --force tmp-dir
 
 /**
 An interface to store a file in the cache.
