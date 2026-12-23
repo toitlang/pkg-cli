@@ -31,6 +31,8 @@ main arguments:
                   result,
             OptionEnum "channel" ["stable", "beta", "dev"]
                 --help="Release channel.",
+            OptionEnum "address" ["aa:bb:cc:dd", "11:22:33:44"]
+                --help="Address of the device.",
             OptionPath "firmware" --help="Firmware file to deploy.",
             OptionPath "config" --extensions=[".toml", ".yaml"] --help="Config file.",
             OptionPath "output-dir" --directory --help="Output directory.",
