@@ -337,6 +337,8 @@ test-rest-completion:
             --help="Action to perform.",
       ]
       --run=:: null
+  // Unknown options are ignored, even if they contain multi-byte characters.
+  complete_ root ["-ä1", ""]
   // Rest arguments with completion should work.
   result := complete_ root [""]
   values := result.candidates.map: it.value
