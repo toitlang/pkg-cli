@@ -186,13 +186,15 @@ zsh-completion-script_ --program-path/string -> string:
 
         local -a candidates
         for line in "\${lines[@]}"; do
+            local val="\${line%%\$'\\t'*}"
+            # '_describe' expects 'value:description'. Escape colons in the value.
+            val="\${val//:/\\\\:}"
             if [[ "\$line" == *\$'\\t'* ]]; then
-                local val="\${line%%\$'\\t'*}"
                 local desc="\${line#*\$'\\t'}"
                 candidates+=("\${val}:\$desc")
             else
                 if [ -n "\$line" ]; then
-                    candidates+=("\$line")
+                    candidates+=("\$val")
                 fi
             fi
         done
