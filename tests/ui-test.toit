@@ -105,6 +105,23 @@ test-human:
   """ ui.stdout
   ui.reset
 
+  // Without a header only the rows are shown.
+  ui.emit-table --result [
+    { "left": "a", "right": 1 },
+    { "left": "longer", "right": 2 },
+  ]
+  expect-equals """
+  ┌────────┬───┐
+  │ a        1 │
+  │ longer   2 │
+  └────────┴───┘
+  """ ui.stdout
+  ui.reset
+
+  ui.emit-table --result []
+  expect-equals "" ui.stdout
+  ui.reset
+
   ui.emit --info {
     "a": "b",
     "c": "d",
@@ -209,6 +226,16 @@ test-plain:
     expect-equals """
     1 2
     3 4
+    """ ui.stdout
+    ui.reset
+
+    ui.emit-table --result [
+      { "left": "a", "right": 1 },
+      { "left": "longer", "right": 2 },
+    ]
+    expect-equals """
+    a      1
+    longer 2
     """ ui.stdout
     ui.reset
 

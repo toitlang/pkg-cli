@@ -97,6 +97,14 @@ interface Printer:
   wants-human --kind/int -> bool
 
 /**
+Returns the columns of a $table that doesn't have a header.
+
+The keys of the returned map are the keys of the first row.
+*/
+columns-of-table_ table/List -> Map:
+  return table.is-empty ? {:} : table.first
+
+/**
 A printer that prints human-readable output.
 */
 abstract class HumanPrinterBase implements Printer:
@@ -160,15 +168,17 @@ abstract class HumanPrinterBase implements Printer:
         // TODO(florian): should the entries handle lists as well.
         print_ "$indentation$key: $value"
 
-  emit-table --kind/int table/List --title/string?=null --header/Map:
+  emit-table --kind/int table/List --title/string?=null --header/Map?=null:
     // Ignore the recommended indentation.
     print-prefix_ --kind=kind --title=title
 
-    column-count := header.size
-    column-sizes := header.map: | _ header-string/string | header-string.size --runes
+    columns := header or (columns-of-table_ table)
+    if columns.is-empty: return
+    column-sizes := columns.map: | _ header-string |
+      header ? (header-string.size --runes) : 0
 
     table.do: | row/Map |
-      header.do --keys: | key/string |
+      columns.do --keys: | key/string |
         entry/string := "$row[key]"
         column-sizes.update key: | old/int | max old (entry.size --runes)
 
@@ -184,13 +194,13 @@ abstract class HumanPrinterBase implements Printer:
     bars := column-sizes.values.map: "─" * it
     print_ "┌─$(bars.join "─┬─")─┐"
 
-    sized-header-entries := []
-    padded-row := pad.call header
-    print_ "│ $(padded-row.join "   ") │"
-    print_ "├─$(bars.join "─┼─")─┤"
+    if header:
+      padded-row := pad.call header
+      print_ "│ $(padded-row.join "   ") │"
+      print_ "├─$(bars.join "─┼─")─┤"
 
     table.do: | row |
-      padded-row = pad.call row
+      padded-row := pad.call row
       print_ "│ $(padded-row.join "   ") │"
     print_ "└─$(bars.join "─┴─")─┘"
 
@@ -235,12 +245,12 @@ abstract class PlainPrinterBase implements Printer:
         // TODO(florian): should the entries handle lists as well.
         print_ "$prefix$key: $value"
 
-  emit-table --kind/int table/List --title/string?=null --header/Map:
-    column-count := header.size
-    column-sizes := header.map: 0
+  emit-table --kind/int table/List --title/string?=null --header/Map?=null:
+    columns := header or (columns-of-table_ table)
+    column-sizes := columns.map: 0
 
     table.do: | row/Map |
-      header.do --keys: | key/string |
+      columns.do --keys: | key/string |
         entry/string := "$row[key]"
         column-sizes.update key: | old/int | max old (entry.size --runes)
 
