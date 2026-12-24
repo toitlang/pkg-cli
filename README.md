@@ -54,7 +54,7 @@ main args/List:
       print invocation["some-option"]
       print invocation["some-flag"]
       print invocation["rest-arg"]  // A list.
-      invocation.cli.ui.result "Computed result"
+      invocation.cli.ui.emit --result "Computed result"
 
   command.run args
 ```
@@ -283,7 +283,7 @@ verbosity levels and different output formats.
 Unless the `run` method is called with a `UI` object, the CLI parser will automatically
 add the following options to the root command:
 ```
-  --output-format text|json                          Specify the format used when printing to the console. (default: text)
+  --output-format human|plain|json                   Specify the format used when printing to the console. (default: human)
   --verbose                                          Enable verbose output. Shorthand for --verbosity-level=verbose.
   --verbosity-level debug|info|verbose|quiet|silent  Specify the verbosity level. (default: info)
 ```
@@ -296,13 +296,13 @@ import cli show Cli
 
 some-chatty-method cli/Cli:
   ui := cli.ui
-  ui.debug "This is a debug message."
-  ui.verbose "This is a verbose message."
-  ui.inform "This is an information message."
-  ui.warn "This is a warning message."
-  ui.error "This is an error message."
-  ui.interactive "This is an interactive message."
-  ui.result "This is a result message."
+  ui.emit --debug "This is a debug message."
+  ui.emit --verbose "This is a verbose message."
+  ui.emit --info "This is an information message."
+  ui.emit --warning "This is a warning message."
+  ui.emit --error "This is an error message."
+  ui.emit --interactive "This is an interactive message."
+  ui.emit --result "This is a result message."
 ```
 
 Depending on the verbosity-level some of these messages will be ignored. If the
@@ -317,8 +317,8 @@ The "result" message is special, in that it is always printed. There should only
 be one result message per command (if it makes sense).
 
 The output-format allows the user to change the format of the output. At the moment
-'text' and 'json' are supported. The default is 'text'. When the output-format is
-'json', then all non-result messages are printed on stderr, and the result message
+'human', 'plain', and 'json' are supported. The default is 'human'. The 'plain'
+format is easier to process with other text tools. When the output-format is 'json', then all non-result messages are printed on stderr, and the result message
 is printed as a structured object on stdout.
 
 Developers are encouraged to use the `ui.emit --structured` method to emit structured
@@ -351,15 +351,13 @@ The `Ui` class has furthermore convenience methods to print tables, maps and lis
 Typically, these methods are used for result messages, but they can be used for
 other messages as well.
 
-The shorthands `ui.info`, `ui.debug`, also dispatch to these methods if they receive a
-  table (list of lists), map or list.
-
 See the documentation of the `ui` library for more details.
 
 ## Shell Completion
 
 Programs built with this package automatically get a `completion` subcommand that
-generates shell completion scripts for bash, zsh, and fish. Users enable completions
+generates shell completion scripts for bash, zsh, fish, and PowerShell. Programs
+without subcommands get a `--generate-completion` option instead. Users enable completions
 by sourcing the output:
 
 ``` sh
