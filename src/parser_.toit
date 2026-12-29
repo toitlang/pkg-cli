@@ -52,14 +52,21 @@ class Parser_:
   - The $Parameters that were parsed.
   */
   parse root-command/Command arguments/List [block] -> none:
-    path := Path root-command --invoked-command=invoked-command_
-    // Populate the options from the default values or empty lists (for multi-options)
-    options := {:}
+    parse_ root-command arguments block
+        --path=(Path root-command --invoked-command=invoked-command_)
+        --options={:}
+        --seen-options={}
+        --all-named-options={:}
+        --all-short-options={:}
+        --is-root=true
 
-    seen-options := {}
-    all-named-options := {:}
-    all-short-options := {:}
-
+  parse_ root-command/Command arguments/List [block] -> none
+      --path/Path
+      --options/Map
+      --seen-options/Set
+      --all-named-options/Map
+      --all-short-options/Map
+      --is-root/bool:
     add-option := : | option/Option argument/string |
       if option.is-multi:
         values := option.should-split-commas ? argument.split "," : [argument]
@@ -81,8 +88,29 @@ class Parser_:
       block.call help-path (Parameters.private_ {:} {})
       return
 
+    // Snapshot of the parser state immediately before entering a CommandGroup.
+    // Used to replay arguments against group.default_ without leaking
+    // group.commands_.options_ or losing ancestor/group options.
+    snapshot-options/Map? := null
+    snapshot-seen-options/Set? := null
+    snapshot-named-options/Map? := null
+    snapshot-short-options/Map? := null
+    snapshot-pre-commands/List? := null
+    snapshot-index := 0
+
+    index := 0
+
     command/Command? := null
     set-command := : | new-command/Command add-to-path/bool |
+      if new-command is CommandGroup:
+        snapshot-options = options.map: | _ value |
+          value is List ? value.copy : value
+        snapshot-seen-options = seen-options.map: it
+        snapshot-named-options = all-named-options.map: | _ value | value
+        snapshot-short-options = all-short-options.map: | _ value | value
+        snapshot-pre-commands = add-to-path ? path.commands : path.commands[..path.size - 1]
+        snapshot-index = index
+
       new-command.options_.do: | option/Option |
         all-named-options[option.name] = option
         if option.short-name: all-short-options[option.short-name] = option
@@ -110,25 +138,48 @@ class Parser_:
       command = new-command
       if add-to-path: path += command
 
+    dispatch-to-default := :
+      group := command as CommandGroup
+      default-options := snapshot-options
+      default-seen := snapshot-seen-options
+      default-named := snapshot-named-options
+      default-short := snapshot-short-options
+      group.options_.do: | option/Option |
+        default-named[option.name] = option
+        if option.short-name: default-short[option.short-name] = option
+        if option.is-multi:
+          default-options[option.name] = []
+        else:
+          default-options[option.name] = option.default
+      default-path := Path.private_ (snapshot-pre-commands + [group.default_])
+          --invoked-command=invoked-command_
+      parse_ group.default_ arguments[snapshot-index..] block
+          --path=default-path
+          --options=default-options
+          --seen-options=default-seen
+          --all-named-options=default-named
+          --all-short-options=default-short
+          --is-root=false
+      return
+
     set-command.call root-command false
 
     rest := []
 
-    index := 0
     while index < arguments.size:
       argument/string := arguments[index++]
       if argument == "--":
         // If we're on a CommandGroup, dispatch to the default command.
         if command is CommandGroup:
-          group := command as CommandGroup
-          remaining := ["--"] + arguments[index..]
-          parse group.default_ remaining block
-          return
+          dispatch-to-default.call
         if not command.dash-dash-is-rest_:
           rest.add-all arguments[index ..]
           break  // We're done!
         // Treat "--" as a regular rest argument.
         rest.add argument
+        if command.rest-stops-options_:
+          rest.add-all arguments[index ..]
+          break
 
       else if argument.starts-with "--":
         value/string? := null
@@ -148,12 +199,9 @@ class Parser_:
         if not option:
           if name == "help" and not is-inverted: return-help.call []
           // If we're on a CommandGroup, an unknown option means we should
-          // dispatch all arguments from here onwards to the default command.
+          // dispatch to the default command.
           if command is CommandGroup:
-            group := command as CommandGroup
-            remaining := [argument] + arguments[index..]
-            parse group.default_ remaining block
-            return
+            dispatch-to-default.call
           fatal path "Unknown option: --$name"
 
         if option.is-flag and value != null:
@@ -189,10 +237,7 @@ class Parser_:
           if not option:
             if short-name == "h": return-help.call []
             if command is CommandGroup:
-              group := command as CommandGroup
-              remaining := [argument] + arguments[index..]
-              parse group.default_ remaining block
-              return
+              dispatch-to-default.call
             fatal path "Unknown option: -$short-name"
 
           i += option-length
@@ -212,23 +257,22 @@ class Parser_:
       else if not command.run-callback_:
         subcommand := command.find-subcommand_ argument
         if not subcommand:
-          if argument == "help" and command == root-command:
+          if argument == "help" and is-root and command == root-command:
             // Special case for the help command.
             return-help.call arguments[index..]
 
-          // If this is a CommandGroup, re-dispatch all remaining arguments
-          // (including the current one) to the default command.
+          // If this is a CommandGroup, dispatch to the default command.
           if command is CommandGroup:
-            group := command as CommandGroup
-            remaining := [argument] + arguments[index..]
-            parse group.default_ remaining block
-            return
+            dispatch-to-default.call
 
           fatal path "Unknown command: $argument"
         set-command.call subcommand true
 
       else:
         rest.add argument
+        if command.rest-stops-options_:
+          rest.add-all arguments[index ..]
+          break
 
     all-named-options.do: | name/string option/Option |
       if option.is-required and not seen-options.contains name:
@@ -251,9 +295,7 @@ class Parser_:
 
     if not command.run-callback_:
       if command is CommandGroup:
-        group := command as CommandGroup
-        parse group.default_ [] block
-        return
+        dispatch-to-default.call
       fatal path "Missing subcommand."
 
     block.call path (Parameters.private_ options seen-options)

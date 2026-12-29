@@ -554,7 +554,14 @@ class HelpGenerator:
     for j := 0; j < invocation-path.size; j++:
       current-command/Command := invocation-path[j]
       command-level[current-command] = j
-      current-command.options_.do: | option/Option |
+      cmd-options := current-command.options_
+      if current-command is CommandGroup:
+        cmd-options = cmd-options + (current-command as CommandGroup).commands_.options_
+      else if j < example-path.size and example-path[j] is CommandGroup:
+        group := example-path[j] as CommandGroup
+        if current-command == group.default_:
+          cmd-options = group.options_ + cmd-options
+      cmd-options.do: | option/Option |
         if not invocation-parameters.was-provided option.name: continue.do
         option-to-command["--$option.name"] = current-command
         if option.short-name: option-to-command["-$option.short-name"] = current-command
@@ -722,10 +729,19 @@ class HelpGenerator:
   */
   build-usage-for-inner_ command/Command --indentation/int -> none:
     write_ path_.invoked-command --indentation=indentation
-    for i := 1; i < path_.size; i++:
-      write_ " $path_[i].name"
-
     has-more-options := false
+    for i := 0; i < path_.size; i++:
+      current-command/Command := path_[i]
+      if i != 0: write_ " $current-command.name"
+      sorted := current-command.options_.sort: | a/Option b/Option | a.name.compare-to b.name
+      sorted.do: | option/Option |
+        if option.is-required:
+          write_ " --$option.name"
+          if not option.is-flag:
+            write_ "=<$option.type>"
+        else if not option.is-hidden:
+          has-more-options = true
+
     command.options_.do: | option/Option |
       if option.is-required:
         write_ " --$option.name"
@@ -777,6 +793,9 @@ class HelpGenerator:
 
     // Commands command section.
     build-section-for_ group.commands_ --title=group.commands-title_
+
+    build-options_ --title="Options" group.options_
+    build-global-options
 
   write_ str/string:
     buffer_.add str
