@@ -56,6 +56,30 @@ test-bash binary/string tmpdir/string:
     expect (content.contains "dev")
     tmux.cancel
 
+    // The same with '=', where bash splits the word.
+    // Remove the output of the previous completion from the screen.
+    tmux.send-line "clear; echo cleared"
+    tmux.wait-for "cleared"
+    tmux.send-keys ["$binary deploy --channel=", "Tab", "Tab"]
+    tmux.wait-for "stable"
+    content = tmux.capture
+    expect (content.contains "beta")
+    expect (content.contains "dev")
+    tmux.cancel
+
+    tmux.send-keys ["$binary deploy --channel=st", "Tab"]
+    tmux.wait-for "--channel=stable"
+    tmux.cancel
+
+    // A value that contains a ':'.
+    tmux.send-keys ["$binary deploy --address aa:bb:c", "Tab"]
+    tmux.wait-for "--address aa:bb:cc:dd"
+    tmux.cancel
+
+    tmux.send-keys ["$binary deploy --address=aa:bb:c", "Tab"]
+    tmux.wait-for "--address=aa:bb:cc:dd"
+    tmux.cancel
+
     // Short option -d triggers device completion.
     tmux.send-keys ["$binary deploy -d ", "Tab", "Tab"]
     tmux.wait-for "d3b07384"
@@ -66,6 +90,10 @@ test-bash binary/string tmpdir/string:
     tmux.wait-for "cd-done"
     tmux.send-keys ["$binary deploy --firmware xfirm", "Tab"]
     tmux.wait-for "xfirmware.bin"
+    tmux.cancel
+
+    tmux.send-keys ["$binary deploy --firmware=xfirm", "Tab"]
+    tmux.wait-for "--firmware=xfirmware.bin"
     tmux.cancel
 
     // OptionPath --directory: falls back to directory-only completion.
@@ -85,6 +113,10 @@ test-bash binary/string tmpdir/string:
     //   user can navigate into them.
     tmux.send-keys ["$binary deploy --config xsub", "Tab"]
     tmux.wait-for "xsubdir"
+    tmux.cancel
+
+    tmux.send-keys ["$binary deploy --config=xconfig.t", "Tab"]
+    tmux.wait-for "--config=xconfig.toml"
     tmux.cancel
 
     // Completion must also work when the binary is invoked via a relative
