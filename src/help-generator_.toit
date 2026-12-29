@@ -571,7 +571,7 @@ class HelpGenerator:
       argument := command-line[argument-index++]
       if argument == "--":
         break
-      if not argument.starts-with "-":
+      if argument == "-" or not argument.starts-with "-":
         if path-index >= invocation-path.size - 1:
           argument-index--
           break
@@ -597,7 +597,7 @@ class HelpGenerator:
             list.add command-line[argument-index++]
           list
 
-      else if argument.starts-with "-" and argument != "-":
+      else:
         highest-level := -1
         highest-command := null
         takes-extra-arg := false
