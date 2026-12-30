@@ -12,6 +12,7 @@ main:
   test-file-cache
   test-dir-cache
   test-remove
+  test-long-key
 
 test-file-cache:
   cache-dir := directory.mkdtemp "/tmp/cache_test-"
@@ -371,5 +372,25 @@ test-remove:
     nested-path := c.get-directory-path nested-key
     expect-equals #[10, 11, 12] (file.read-contents "$nested-path/file")
 
+  finally:
+    directory.rmdir --recursive cache-dir
+
+test-long-key:
+  cache-dir := directory.mkdtemp "/tmp/cache_test-"
+  try:
+    c := cache.Cache --app-name="test" --path=cache-dir
+
+    // Each segment is short enough for the name of a file, but the whole key isn't.
+    long-key := (List 10 "0123456789012345678901234567890123456789").join "/"
+
+    value := c.get "$long-key/file": | store/cache.FileStore |
+      store.save #[1, 2, 3]
+    expect-equals #[1, 2, 3] value
+
+    dir-path := c.get-directory-path "$long-key/dir": | store/cache.DirectoryStore |
+      store.with-tmp-directory: | dir |
+        write-content --path="$dir/file" --content=#[4, 5, 6]
+        store.move dir
+    expect-equals #[4, 5, 6] (file.read-contents "$dir-path/file")
   finally:
     directory.rmdir --recursive cache-dir
