@@ -27,12 +27,12 @@ create-ui-from-args_ args/List --exit-on-abort/bool=false -> Ui:
     if arg == "--": break
     if arg == "--verbose":
       verbose-level = "verbose"
-    else if arg == "--verbosity-level" or arg == "--verbose_level":
+    else if arg == "--verbosity-level" or arg == "--verbosity_level":
       if i + 1 >= args.size:
         // We will get an error during the real parsing of the args.
         break
       verbose-level = args[++i]
-    else if arg.starts-with "--verbosity-level=" or arg.starts-with "--verbose_level=":
+    else if arg.starts-with "--verbosity-level=" or arg.starts-with "--verbosity_level=":
       verbose-level = arg["--verbosity-level=".size..]
     else if arg == "--output-format" or arg == "--output_format":
       if i + 1 >= args.size:
@@ -57,10 +57,8 @@ create-ui-from-args_ args/List --exit-on-abort/bool=false -> Ui:
     return Ui.json --level=level --exit-on-abort=exit-on-abort
   else if output-format == "plain":
     return Ui.plain --level=level --exit-on-abort=exit-on-abort
-  else if output-format == "human":
-    return Ui.human --level=level --exit-on-abort=exit-on-abort
-  else:
-    throw "Invalid output format: $output-format"
+  // Use the human UI for invalid formats. The parser reports the error later.
+  return Ui.human --level=level --exit-on-abort=exit-on-abort
 
 interface Printer:
   /** Emits the given $msg of the given message-$kind. */
