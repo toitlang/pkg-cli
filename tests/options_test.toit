@@ -110,6 +110,13 @@ test-patterns:
   value = option.parse "baz=neverland" --if-error=: throw it
   expect-structural-equals { "baz": "neverland" } value
 
+  // Only the first separator counts.
+  value = option.parse "baz=http://host" --if-error=: throw it
+  expect-structural-equals { "baz": "http://host" } value
+
+  value = option.parse "bar:a=b" --if-error=: throw it
+  expect-structural-equals { "bar": "a=b" } value
+
   expect-throw "Invalid value for option 'pattern': 'baz'. Valid values are: foo, bar:<duration>, baz=<address>.":
     option.parse "baz" --if-error=: throw it
 

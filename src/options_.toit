@@ -508,8 +508,11 @@ class OptionPatterns extends Option:
       if not patterns.contains str: if-error.call
       return str
 
+    // The first separator counts. The value may contain others, like in "url=http://host".
     separator-index := str.index-of ":"
-    if separator-index < 0: separator-index = str.index-of "="
+    equals-index := str.index-of "="
+    if separator-index < 0 or 0 <= equals-index < separator-index:
+      separator-index = equals-index
     key := str[..separator-index]
     key-with-equals := "$key="
     key-with-colon := "$key:"
