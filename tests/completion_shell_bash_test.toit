@@ -58,7 +58,7 @@ test-bash binary/string tmpdir/string:
 
     // The same with '=', where bash splits the word.
     // Remove the output of the previous completion from the screen.
-    tmux.send-line "clear; echo cleared"
+    tmux.send-line "clear; printf '%s%s\\n' clear ed"
     tmux.wait-for "cleared"
     tmux.send-keys ["$binary deploy --channel=", "Tab", "Tab"]
     tmux.wait-for "stable"
