@@ -46,6 +46,15 @@ test-zsh binary/string tmpdir/string:
     expect (content.contains "beta")
     tmux.cancel
 
+    // Values that contain a ':'.
+    tmux.send-keys ["$binary deploy --address ", "Tab"]
+    tmux.wait-for "11:22:33:44"
+    tmux.cancel
+
+    tmux.send-keys ["$binary deploy --address=aa", "Tab"]
+    tmux.wait-for "--address=aa:bb:cc:dd"
+    tmux.cancel
+
     // Device completion with descriptions.
     tmux.send-keys ["$binary deploy --device ", "Tab"]
     tmux.wait-for "Living Room Sensor"
