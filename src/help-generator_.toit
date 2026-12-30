@@ -602,16 +602,22 @@ class HelpGenerator:
         highest-command := null
         takes-extra-arg := false
         // We find the first command that accepts all of the options in this cluster.
-        for j := 1; j < argument.size; j++:
-          c := argument[j]
-          option-name := "-$(string.from-rune c)"
+        for j := 1; j < argument.size; :
+          // Short names can have more than one character. Find them in the same
+          // way as the parser, which has already accepted the example.
+          end := j + 1
+          while not option-to-command.contains "-$argument[j..end]": end++
+          option-name := "-$argument[j..end]"
           option-command := option-to-command[option-name]
           level/int := command-level[option-command]
           if level > highest-level:
             highest-level = level
             highest-command = option-command
-          if j == argument.size - 1 and not flags.contains option-name:
-            takes-extra-arg = true
+          if not flags.contains option-name:
+            // The rest of the argument, if there is any, is the value of the option.
+            takes-extra-arg = end == argument.size
+            break
+          j = end
 
         options-for-command.update highest-command --init=(: []): | list/List |
           list.add argument
