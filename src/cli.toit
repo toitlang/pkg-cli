@@ -880,9 +880,12 @@ class Parameters:
 
   /**
   Whether an option with the given $name was given on the command line.
+
+  If the given $name is in snake_case, it is automatically converted
+    to kebab-case.
   */
   was-provided name/string -> bool:
-    return seen-options_.contains name
+    return seen-options_.contains (to-kebab name)
 
   stringify:
     buffer := []
