@@ -8,6 +8,7 @@ import fs
 import host.os
 import host.file
 import host.directory
+import system
 import .utils_
 
 /**
@@ -186,8 +187,37 @@ class Config:
     directory.mkdir --recursive (fs.dirname path)
 
     content := json.encode data
-    stream := file.Stream.for-write path
+    if not replace-file_ path content:
+      file.write-contents content --path=path
+
+  /**
+  Replaces the file at $path with a new one that has the given $content.
+
+  Other programs, and programs that run after an interrupted write, see either
+    the old or the new content, but never a part of it.
+
+  Returns false without any change if the file can't be replaced in this way.
+  */
+  static replace-file_ path/string content/ByteArray -> bool:
+    // On Windows a rename can't replace an existing file.
+    if system.platform == system.PLATFORM-WINDOWS: return false
+
+    old-stat := file.stat path --no-follow-links
+    // Don't replace symbolic links or devices.
+    if old-stat and old-stat[file.ST-TYPE] != file.REGULAR-FILE: return false
+
+    tmp-dir/string? := null
+    // The directory might be read-only, even if the file isn't.
+    catch: tmp-dir = directory.mkdtemp "$path-"
+    if not tmp-dir: return false
     try:
-      stream.out.write content
+      tmp-path := "$tmp-dir/config"
+      file.write-contents content --path=tmp-path
+      if old-stat:
+        // Don't change the owner, for example when running with 'sudo'.
+        if (file.stat tmp-path)[file.ST-UID] != old-stat[file.ST-UID]: return false
+        file.chmod tmp-path old-stat[file.ST-MODE]
+      file.rename tmp-path path
+      return true
     finally:
-      stream.close
+      directory.rmdir --recursive tmp-dir

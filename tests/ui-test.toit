@@ -42,6 +42,14 @@ test-human:
   expect-equals "hello\n" ui.stdout
   ui.reset
 
+  // The block may have side effects, or may be expensive.
+  calls := 0
+  ui.emit --info
+      --structured=: unreachable
+      --text=: "call $(++calls)"
+  expect-equals "call 1\n" ui.stdout
+  ui.reset
+
   ui.emit --info ["hello", "world"]
   expect-equals "[hello, world]\n" ui.stdout
   ui.reset

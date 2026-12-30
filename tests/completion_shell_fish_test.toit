@@ -37,6 +37,16 @@ test-fish binary/string tmpdir/string:
     expect (content.contains "status")
     tmux.cancel
 
+    // Option names.
+    tmux.send-keys ["$binary deploy --chan", "Tab"]
+    tmux.wait-for "deploy --channel"
+    tmux.cancel
+
+    // Enum value completion with '='.
+    tmux.send-keys ["$binary deploy --channel=st", "Tab"]
+    tmux.wait-for "--channel=stable"
+    tmux.cancel
+
     // Enum value completion.
     tmux.send-keys ["$binary deploy --channel ", "Tab"]
     tmux.wait-for "stable"

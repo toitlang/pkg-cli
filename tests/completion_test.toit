@@ -455,6 +455,12 @@ test-rest-positional-index:
   expect (values.contains "staging")
   expect (values.contains "prod")
 
+  // A single dash is a positional argument.
+  result = complete_ root ["-", ""]
+  values = result.candidates.map: it.value
+  expect (not (values.contains "start"))
+  expect (values.contains "dev")
+
 test-rest-positional-index-after-dashdash:
   root := cli.Command "app"
       --rest=[

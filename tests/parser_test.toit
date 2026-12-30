@@ -374,6 +374,35 @@ test-dash-arg:
 
   cmd.run ["-f", "-"]
 
+  // A single dash is a normal rest argument. It often stands for stdin or stdout.
+  expected /Map? := null
+  cmd = cli.Command "test"
+      --options=[
+        cli.Option "foo" --short-name="f",
+      ]
+      --rest=[
+        cli.Option "input" --required,
+        cli.Option "output",
+      ]
+      --examples=[
+        cli.Example "Copy stdin to a file:" --arguments="-f x - out.txt",
+      ]
+      --run=:: check-arguments expected it
+
+  expected = {"foo": null, "input": "-", "output": null}
+  cmd.run ["-"]
+  expected = {"foo": "x", "input": "in", "output": "-"}
+  cmd.run ["in", "-f", "x", "-"]
+
+  help := cmd.help --invoked-command="test"
+  expect (help.contains "test -f x - out.txt")
+
+  group := cli.CommandGroup "test"
+      --default=cmd
+      --commands=(cli.Command "commands" --subcommands=[cli.Command "sub" --run=:: unreachable])
+  expected = {"foo": null, "input": "-", "output": "out"}
+  group.run ["-", "out"]
+
 test-mixed-rest-named:
   // Rest arguments can be mixed with named arguments as long as there isn't a '--'.
 
