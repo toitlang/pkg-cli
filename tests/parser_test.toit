@@ -354,6 +354,10 @@ test-missing-args:
   expect-abort "Option -f requires an argument.": | app/cli.Cli |
     cmd.run ["-f"] --cli=app
 
+  // An unknown option may contain characters that have more than one byte.
+  expect-abort "Unknown option: -ä1": | app/cli.Cli |
+    cmd.run ["-ä1"] --cli=app
+
 test-missing-subcommand:
   cmd := cli.Command "test"
       --subcommands=[

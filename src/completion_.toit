@@ -177,6 +177,10 @@ complete_ root/Command arguments/List -> CompletionResult_:
         option-length := 1
         option/Option? := null
         while i + option-length <= arg.size:
+          if i + option-length < arg.size and not arg[i + option-length]:
+            // Inside of a multi-byte character.
+            option-length++
+            continue
           short-name := arg[i..i + option-length]
           option = all-short-options.get short-name
           if option: break

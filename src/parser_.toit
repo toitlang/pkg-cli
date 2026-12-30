@@ -181,6 +181,10 @@ class Parser_:
           short-name := null
           option := null
           while i + option-length <= argument.size:
+            if i + option-length < argument.size and not argument[i + option-length]:
+              // Inside of a multi-byte character.
+              option-length++
+              continue
             short-name = argument[i..i + option-length]
             option = all-short-options.get short-name
             if option: break
