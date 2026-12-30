@@ -203,6 +203,17 @@ class Command:
   */
   dash-dash-is-rest_/bool
 
+  /**
+  Whether the first rest argument stops option parsing.
+
+  When false (the default), options may appear after rest arguments unless
+    stopped by '--'.
+  When true, once the first rest argument is encountered, option parsing stops
+    and all subsequent arguments (including options and '--') are treated as
+    rest arguments.
+  */
+  rest-stops-options_/bool
+
   /** Whether this command should show up in the help. */
   is-hidden_/bool
 
@@ -237,44 +248,44 @@ class Command:
   */
   constructor name --usage/string?=null --help/string?=null --examples/List=[] \
       --aliases/List=[] --options/List=[] --rest/List=[] --subcommands/List=[] --hidden/bool=false \
-      --dash-dash-is-rest/bool=false --run/Lambda?=null:
+      --dash-dash-is-rest/bool=false --rest-stops-options/bool=false --run/Lambda?=null:
     return Command.private name --usage=usage --help=help --examples=examples \
         --aliases=aliases --options=options --rest=rest --subcommands=subcommands --hidden=hidden \
-        --dash-dash-is-rest=dash-dash-is-rest --run=run
+        --dash-dash-is-rest=dash-dash-is-rest --rest-stops-options=rest-stops-options --run=run
 
   /**
   Deprecated. Use '--help' instead of '--short-help'.
   */
   constructor name --usage/string?=null --short-help/string --examples/List=[] \
       --aliases/List=[] --options/List=[] --rest/List=[] --subcommands/List=[] --hidden/bool=false \
-      --dash-dash-is-rest/bool=false --run/Lambda?=null:
+      --dash-dash-is-rest/bool=false --rest-stops-options/bool=false --run/Lambda?=null:
     return Command.private name --usage=usage --short-help=short-help --examples=examples \
         --aliases=aliases --options=options --rest=rest --subcommands=subcommands --hidden=hidden \
-        --dash-dash-is-rest=dash-dash-is-rest --run=run
+        --dash-dash-is-rest=dash-dash-is-rest --rest-stops-options=rest-stops-options --run=run
 
   /**
   Deprecated. Use '--help' instead of '--long-help'.
   */
   constructor name --usage/string?=null --long-help/string --examples/List=[] \
       --aliases/List=[] --options/List=[] --rest/List=[] --subcommands/List=[] --hidden/bool=false \
-      --dash-dash-is-rest/bool=false --run/Lambda?=null:
+      --dash-dash-is-rest/bool=false --rest-stops-options/bool=false --run/Lambda?=null:
     return Command.private name --usage=usage --help=long-help --examples=examples \
         --aliases=aliases --options=options --rest=rest --subcommands=subcommands --hidden=hidden \
-        --dash-dash-is-rest=dash-dash-is-rest --run=run
+        --dash-dash-is-rest=dash-dash-is-rest --rest-stops-options=rest-stops-options --run=run
 
   /**
   Deprecated. Use '--help' with a meaningful first paragraph instead of '--short-help' and '--long-help'.
   */
   constructor name --usage/string?=null --short-help/string --long-help/string --examples/List=[] \
       --aliases/List=[] --options/List=[] --rest/List=[] --subcommands/List=[] --hidden/bool=false \
-      --dash-dash-is-rest/bool=false --run/Lambda?=null:
+      --dash-dash-is-rest/bool=false --rest-stops-options/bool=false --run/Lambda?=null:
     return Command.private name --usage=usage --short-help=short-help --help=long-help --examples=examples \
         --aliases=aliases --options=options --rest=rest --subcommands=subcommands --hidden=hidden \
-        --dash-dash-is-rest=dash-dash-is-rest --run=run
+        --dash-dash-is-rest=dash-dash-is-rest --rest-stops-options=rest-stops-options --run=run
 
   constructor.private .name --usage/string?=null --short-help/string?=null --help/string?=null --examples/List=[] \
       --aliases/List=[] --options/List=[] --rest/List=[] --subcommands/List=[] --hidden/bool=false \
-      --dash-dash-is-rest/bool=false --run/Lambda?=null:
+      --dash-dash-is-rest/bool=false --rest-stops-options/bool=false --run/Lambda?=null:
     usage_ = usage
     short-help_ = short-help
     help_ = help
@@ -283,6 +294,7 @@ class Command:
     options_ = options
     rest_ = rest
     dash-dash-is-rest_ = dash-dash-is-rest
+    rest-stops-options_ = rest-stops-options
     subcommands_ = subcommands
     run-callback_ = run
     is-hidden_ = hidden
@@ -689,9 +701,13 @@ A command that groups two alternative dispatch paths: a set of named
   subcommands and a default command.
 
 When arguments match a named subcommand, dispatch goes there. Otherwise
-  the default command handles the arguments. Each command has its own
-  independent options and rest arguments — there is no option inheritance
-  between the two.
+  the default command handles the arguments.
+
+Options declared on the $CommandGroup itself (as well as any inherited from
+  outer commands or added by UI option registration) are available to both
+  the default command and the named subcommands. Options declared on the
+  default or commands command remain independent of each other — there
+  is no option inheritance between the two.
 
 This is useful for commands like `toit` which accept both
   subcommands (`toit run`, `toit compile`) and direct file arguments
@@ -733,6 +749,9 @@ class CommandGroup extends Command:
   /**
   Constructs a new command group.
 
+  The $options are shared options available to both $default and $commands
+    (including all subcommands of $commands).
+
   The $default command handles arguments that don't match any named subcommand.
     It must have a run callback.
 
@@ -743,6 +762,7 @@ class CommandGroup extends Command:
       --help/string?=null
       --examples/List=[]
       --aliases/List=[]
+      --options/List=[]
       --hidden/bool=false
       --default/Command
       --default-title/string="Default"
@@ -760,8 +780,53 @@ class CommandGroup extends Command:
         --help=help
         --examples=examples
         --aliases=aliases
+        --options=options
         --subcommands=commands.subcommands_
         --hidden=hidden
+
+  check_ --path/Path --invoked-command/string --outer-long-options/Set={} --outer-short-options/Set={}:
+    examples_.do: it as Example
+    aliases_.do: it as string
+
+    long-options := {}
+    short-options := {}
+    options_.do: | option/Option |
+      if long-options.contains option.name:
+        throw "Ambiguous option of '$path.to-string': --$option.name."
+      if outer-long-options.contains option.name:
+        throw "Ambiguous option of '$path.to-string': --$option.name conflicts with global option."
+      long-options.add option.name
+
+      if option.short-name:
+        if (short-options.any: are-prefix-of-each-other_ it option.short-name):
+          throw "Ambiguous option of '$path.to-string': -$option.short-name."
+        if (outer-short-options.any: are-prefix-of-each-other_ it option.short-name):
+          throw "Ambiguous option of '$path.to-string': -$option.short-name conflicts with global option."
+        short-options.add option.short-name
+
+    if not long-options.is-empty:
+      outer-long-options = outer-long-options.map: it
+      outer-long-options.add-all long-options
+    if not short-options.is-empty:
+      outer-short-options = outer-short-options.map: it
+      outer-short-options.add-all short-options
+
+    default_.check_
+        --path=path
+        --invoked-command=invoked-command
+        --outer-long-options=outer-long-options
+        --outer-short-options=outer-short-options
+
+    commands_.check_
+        --path=path
+        --invoked-command=invoked-command
+        --outer-long-options=outer-long-options
+        --outer-short-options=outer-short-options
+
+    if not examples_.is-empty:
+      generator := HelpGenerator path
+      examples_.do: | example/Example |
+        generator.build-example_ example --example-path=path
 /**
 An example.
 

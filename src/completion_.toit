@@ -97,6 +97,9 @@ complete_ root/Command arguments/List -> CompletionResult_:
   all-short-options := {:}  // Map from short-name to Option.
   seen-options := {:}  // Map from option name to list of values.
 
+  pre-group-named-options := {:}
+  pre-group-short-options := {:}
+
   add-options-for-command_ current-command all-named-options all-short-options
 
   // Whether we are completing after "help" at root level. In help mode
@@ -138,8 +141,11 @@ complete_ root/Command arguments/List -> CompletionResult_:
         current-command = group.default_
         is-root = false
         positional-index = 0
-        all-named-options.clear
-        all-short-options.clear
+        all-named-options = pre-group-named-options.map: | _ value | value
+        all-short-options = pre-group-short-options.map: | _ value | value
+        group.options_.do: | option/Option |
+          all-named-options[option.name] = option
+          if option.short-name: all-short-options[option.short-name] = option
         add-options-for-command_ current-command all-named-options all-short-options
       if not current-command.dash-dash-is-rest_:
         past-dashdash = true
@@ -149,6 +155,7 @@ complete_ root/Command arguments/List -> CompletionResult_:
       if rest-option:
         (seen-options.get rest-option.name --init=:[]).add arg
       positional-index++
+      if current-command.rest-stops-options_: past-dashdash = true
       continue.repeat
 
     if arg.starts-with "--":
@@ -207,6 +214,9 @@ complete_ root/Command arguments/List -> CompletionResult_:
     if not current-command.run-callback_:
       subcommand := current-command.find-subcommand_ arg
       if subcommand:
+        if subcommand is CommandGroup:
+          pre-group-named-options = all-named-options.map: | _ value | value
+          pre-group-short-options = all-short-options.map: | _ value | value
         current-command = subcommand
         is-root = false
         positional-index = 0
@@ -226,14 +236,18 @@ complete_ root/Command arguments/List -> CompletionResult_:
         current-command = group.default_
         is-root = false
         positional-index = 0
-        all-named-options.clear
-        all-short-options.clear
+        all-named-options = pre-group-named-options.map: | _ value | value
+        all-short-options = pre-group-short-options.map: | _ value | value
+        group.options_.do: | option/Option |
+          all-named-options[option.name] = option
+          if option.short-name: all-short-options[option.short-name] = option
         add-options-for-command_ current-command all-named-options all-short-options
         // Record this arg as the first rest argument.
         rest-option := rest-option-for-index_ current-command positional-index
         if rest-option:
           (seen-options.get rest-option.name --init=:[]).add arg
         positional-index++
+        if current-command.rest-stops-options_: past-dashdash = true
     else:
       // It's a positional/rest argument. Record its value under its
       // owning rest option's name so that completion callbacks can
@@ -242,6 +256,7 @@ complete_ root/Command arguments/List -> CompletionResult_:
       if rest-option:
         (seen-options.get rest-option.name --init=:[]).add arg
       positional-index++
+      if current-command.rest-stops-options_: past-dashdash = true
 
   // Now determine what to complete for the last argument (the word being typed).
   current-word := arguments.is-empty ? "" : arguments.last
